@@ -6,16 +6,35 @@ import {
   Patch,
   Param,
   Delete,
+  UseGuards,
+  Req,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ProductsService } from './products.service';
+import { UpdateProductDto } from './dto/update-product.dto';
+import { CreateProductDto } from './dto/create-product.dto';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth-guard';
+import { Request } from 'express';
+
+interface RequestWithUser extends Request {
+  user: {
+    sub: string;
+    email: string;
+  };
+}
 
 @Controller('products')
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
-
+  @UseGuards(JwtAuthGuard)
   @Post()
-  create(@Body() body: { name: string; price: number; description?: string }) {
-    return this.productsService.create(body);
+  create(
+    @Body() createData: CreateProductDto,
+    @Req() request: RequestWithUser,
+  ) {
+    const userId = request.user.sub;
+
+    return this.productsService.create(createData, userId);
   }
 
   @Get()
@@ -25,19 +44,18 @@ export class ProductsController {
 
   @Get(':id')
   findOne(@Param('id') id: string) {
-    return this.productsService.findOne(+id);
+    return this.productsService.findOne(id);
   }
 
+  @UseGuards(JwtAuthGuard)
   @Patch(':id')
-  update(
-    @Param('id') id: string,
-    @Body() body: { name?: string; price?: number; description?: string },
-  ) {
-    return this.productsService.update(+id, body);
+  update(@Param('id') id: string, @Body() updateData: UpdateProductDto) {
+    return this.productsService.update(id, updateData);
   }
 
+  @UseGuards(JwtAuthGuard)
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.productsService.remove(+id);
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.productsService.remove(id);
   }
 }
